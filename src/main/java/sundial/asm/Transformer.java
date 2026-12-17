@@ -17,6 +17,7 @@ import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 import cpw.mods.fml.relauncher.FMLRelaunchLog;
 import sundial.Info;
@@ -211,10 +212,24 @@ public class Transformer implements IClassTransformer {
         return true;
     }
 
-    /** Swap {@code get();+1} for {@code WorldHandler.tick(world)} and keep the setter. */
+    /**
+     * Swap {@code get();+1} for {@code WorldHandler.tick(world)} and keep the setter.
+     *
+     * <p>
+     * Both receivers are already on the stack at the window: {@code [setterReceiver,
+     * getterReceiver]}. On the client both are {@code this} (a {@code World}), but on the
+     * server both are the {@code WorldInfo} field, which is NOT a {@code World}. Drop the
+     * getter receiver, push {@code this} for the handler, then call the original setter
+     * on the surviving receiver:
+     * {@code [setterReceiver, getterReceiver]} -> POP -> {@code [setterReceiver]} -> ALOAD 0
+     * -> {@code [setterReceiver, this(World)]} -> tick -> {@code [setterReceiver, long]}
+     * -> setter -> {@code []}.
+     */
     private void replaceIncrement(InsnList insns, AbstractInsnNode[] window, String tickDesc) {
         MethodInsnNode setter = (MethodInsnNode) window[3];
         InsnList replace = new InsnList();
+        replace.add(new InsnNode(Opcodes.POP));
+        replace.add(new VarInsnNode(Opcodes.ALOAD, 0));
         replace.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "sundial/WorldHandler", "tick", tickDesc, false));
         replace.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, setter.owner, setter.name, setter.desc, false));
         insns.insert(window[0], replace);
