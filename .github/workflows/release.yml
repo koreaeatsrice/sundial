@@ -48,7 +48,10 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           auth="$(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 -w0)"
-          git config --local "http.https://github.com/.extraheader" "AUTHORIZATION: basic $auth"
+          echo "::add-mask::$auth"
+          header_name="Authorization"
+          header_value="basic $auth"
+          git config --local "http.https://github.com/.extraheader" "$header_name: $header_value"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
