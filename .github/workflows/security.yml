@@ -17,9 +17,33 @@ concurrency:
 
 # NOTE: CodeQL code scanning needs GitHub Advanced Security on private
 # repositories, so it is intentionally not enabled here. The security stack is:
-# Dependabot alerts (enabled) + the dependency-graph submission below + the
-# weekly grouped Dependabot updates from .github/dependabot.yml.
+# the workflow-security gate (zizmor + actionlint) below + Dependabot alerts
+# (enabled) + the dependency-graph submission below + the weekly grouped
+# Dependabot updates from .github/dependabot.yml.
 jobs:
+  workflow-security:
+    name: Workflow Security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Audit workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: v1.33.1
+          advanced-security: false
+          collect: all
+          color: false
+
+      - name: Lint workflows with actionlint
+        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+
   dependency-submission:
     name: Submit Dependency Graph
     runs-on: ubuntu-24.04
@@ -29,14 +53,16 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
           cache: gradle
 
       - name: Generate and submit the Gradle dependency graph
-        uses: gradle/actions/dependency-submission@v6
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0

@@ -1,18 +1,24 @@
 name: Dependabot Auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, synchronize, reopened ]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   automerge:
+    name: automerge
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/')
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.repository == 'koreaeatsrice/sundial' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    permissions:
+      contents: write  # Required to enable auto-merge on the Dependabot PR
+      pull-requests: write  # Required to set auto-merge on the PR
     steps:
       - name: Enable auto-merge (squash)
         run: gh pr merge "$PR_NUMBER" --squash --auto --repo "$REPO"
