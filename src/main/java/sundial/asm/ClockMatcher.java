@@ -13,7 +13,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
  * Structural locator for the vanilla "clock advances by one" idiom.
  *
  * <p>
- * Both of the clocks in {@code World.tick()} are written as
+ * Both clocks advanced in {@code World.tick()} are long counters written as
  *
  * <pre>
  *     thing.getClock()        // invokevirtual ()J
@@ -22,11 +22,15 @@ import org.objectweb.asm.tree.MethodInsnNode;
  *     thing.setClock(long)    // invokevirtual (J)V
  * </pre>
  *
- * so the shape alone identifies a candidate site without trusting any method
- * name — obfuscated or MCP. A 32-bit ({@code I}) counter does NOT match: the
- * descriptor filter is {@code ()J} / {@code (J)V}. That is the rule that keeps
- * Sundial off the world-age clock: diluting that one made the client's day clock
- * vanish while the moon phase stopped advancing.
+ * so the shape alone identifies candidate sites without trusting any method
+ * name — obfuscated or MCP. Both 1.7.10 clocks — the day/moon clock
+ * ({@code worldTime}) and the world-age clock ({@code totalWorldTime}) — match
+ * this same long window shape. Only the {@code "doDaylightCycle"} guard string
+ * selects the day/moon window; the unguarded world-age window must never be
+ * patched: diluting it made the client's day clock vanish while the moon phase
+ * stopped advancing. A 32-bit ({@code I}) counter still does not match, because
+ * the descriptor filter is {@code ()J} / {@code (J)V}, but that filter does not
+ * distinguish the two vanilla clocks.
  *
  * <p>
  * Kept free of Minecraft/FML types on purpose so it can be unit tested.

@@ -139,15 +139,19 @@ public class Transformer implements IClassTransformer {
     }
 
     /**
-     * Vanilla {@code WorldClient.tick()} (obf {@code bjf.b()}) advances TWO clocks:
+     * Vanilla {@code WorldClient.tick()} (obf {@code bjf.b()}) advances TWO long clocks:
      * <ol>
      * <li>the day/moon clock — the doDaylightCycle-gated
      * {@code setWorldTime(getWorldTime() + 1)} — obf {@code b(J()+1)};</li>
-     * <li>the world-age clock — {@code func_82738_a(getTotalWorldTime() + 1)} — obf
-     * {@code a(I()+1)}.</li>
+     * <li>the world-age clock — the unconditional
+     * {@code func_82738_a(getTotalWorldTime() + 1)} — also a 64-bit long counter
+     * ({@code get()J}, {@code +1}, {@code set(J)V}).</li>
      * </ol>
-     * The day/moon clock is the one {@code World.getMoonPhase()} and
-     * {@code getCelestialAngle()} read ({@code worldTime/24000 % 8}), so THAT is the
+     * Both clocks match the same long window shape, so only the
+     * {@code "doDaylightCycle"} guard distinguishes the day/moon clock; the
+     * unguarded world-age window must never be patched. The day/moon clock is the
+     * one {@code World.getMoonPhase()} and {@code getCelestialAngle()} read
+     * ({@code worldTime/24000 % 8}), so THAT is the
      * increment Sundial must dilute — the world-age clock stays at +1/tick.
      * <p>
      * The site is found by SHAPE ({@link ClockMatcher}: long get, +1, long set) and

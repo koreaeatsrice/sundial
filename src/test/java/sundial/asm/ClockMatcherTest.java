@@ -19,9 +19,10 @@ import org.objectweb.asm.tree.VarInsnNode;
  * Pins the structural clock matcher.
  *
  * <p>
- * The matcher must find a clock by SHAPE (long get, +1, long set) and must never
- * treat the 32-bit world-age counter as a candidate. The day/moon site is then the
- * one guarded by {@code "doDaylightCycle"}.
+ * The matcher finds long clock windows by SHAPE (long get, +1, long set). Both
+ * vanilla 1.7.10 clocks — the day/moon clock ({@code worldTime}) and the
+ * world-age clock ({@code totalWorldTime}) — are long windows of that shape;
+ * only the one guarded by {@code "doDaylightCycle"} is the day/moon clock.
  */
 public class ClockMatcherTest {
 
@@ -57,33 +58,33 @@ public class ClockMatcherTest {
     }
 
     @Test
-    public void ignoresTheIntWorldAgeIncrement() {
+    public void ignoresIntCounters() {
         InsnList insns = new InsnList();
         insns.add(intIncrement());
         insns.add(longIncrement());
         List<AbstractInsnNode[]> windows = ClockMatcher.findLongIncrementWindows(insns);
-        assertEquals("only the long clock may match", 1, windows.size());
+        assertEquals("only long counters may match", 1, windows.size());
         assertEquals("()J", ((MethodInsnNode) windows.get(0)[0]).desc);
     }
 
     @Test
     public void daylightGuardSelectsTheDayClock() {
         InsnList insns = new InsnList();
-        // world-age clock first, no gamerule string
-        insns.add(intIncrement());
-        // ... then the gated day clock
+        // world-age clock first: long shape, no gamerule string
+        insns.add(longIncrement());
+        // ... then the gated day/moon clock
         insns.add(new LdcInsnNode("doDaylightCycle"));
-        insns.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "bjf", "x", "()Lays;", false));
+        insns.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, OWNER, "x", "()Lays;", false));
         insns.add(longIncrement());
 
-        InsnList onlyLong = new InsnList();
-        onlyLong.add(new LdcInsnNode("doDaylightCycle"));
-        onlyLong.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "bjf", "x", "()Lays;", false));
-        onlyLong.add(longIncrement());
-
-        List<AbstractInsnNode[]> windows = ClockMatcher.findLongIncrementWindows(onlyLong);
-        assertEquals(1, windows.size());
-        assertTrue(ClockMatcher.isDaylightGuarded(onlyLong, windows.get(0)[0]));
+        List<AbstractInsnNode[]> windows = ClockMatcher.findLongIncrementWindows(insns);
+        assertEquals("both long clocks must match the shape", 2, windows.size());
+        assertFalse(
+            "the unguarded world-age window must not be selected",
+            ClockMatcher.isDaylightGuarded(insns, windows.get(0)[0]));
+        assertTrue(
+            "the guarded day/moon window must be selected",
+            ClockMatcher.isDaylightGuarded(insns, windows.get(1)[0]));
     }
 
     @Test
